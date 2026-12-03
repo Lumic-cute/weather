@@ -151,6 +151,13 @@
             <label for="selectCity" class="block text-xs font-semibold text-slate-600 mb-1">氣象觀測地區（CWA 官方預報）</label>
             <select id="selectCity" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm font-medium text-slate-900 outline-none transition">
               <option value="F-D0047-003|礁溪鄉|宜蘭礁溪">宜蘭縣礁溪鄉 (Jiaoxi, Yilan)</option>
+              <option value="F-D0047-091|臺北市|台北市">臺北市 (Taipei City)</option>
+              <option value="F-D0047-091|新北市|新北市">新北市 (New Taipei City)</option>
+              <option value="F-D0047-091|桃園市|桃園市">桃園市 (Taoyuan City)</option>
+              <option value="F-D0047-091|臺中市|台中市">臺中市 (Taichung City)</option>
+              <option value="F-D0047-091|臺南市|台南市">臺南市 (Tainan City)</option>
+              <option value="F-D0047-091|高雄市|高雄市">高雄市 (Kaohsiung City)</option>
+              <option value="F-D0047-091|花蓮縣|花蓮縣">花蓮縣 (Hualien County)</option>
             </select>
           </div>
         </div>
@@ -518,27 +525,24 @@
     ];
 
     // 使用者指定的《歷史上的今天》專屬顧問提示詞
-    const DEFAULT_HISTORY_GEM_PROMPT = `[角色任務]：你是一位精通台灣近代史與全球科技發展的顧問，擅長產出格式精確、語氣正面的歷史紀錄。
-[背景資訊]：請檢索確實且正確發生在[輸入日期]，於 1946 年至今（近 80 年） 的重大事件。
+    const DEFAULT_HISTORY_GEM_PROMPT = `[角色任務]：你是一位精通台灣近代史與全球科技發展的顧問，擅長從真實史料中篩選出格式精確、語氣正面的歷史紀錄。
+[背景資訊]：請僅針對確實發生在[輸入日期]，於 1946 年至今（近 80 年）的真實歷史事件進行篩選與整理。
 [具體指令]：
-
-篩選 15~20則，具備社會、科技、文化或民生進步意義的正面事件。
-事件比例：70% 為台灣在地歷史，30% 為國際重要事件。
-排序方式：嚴格依照年份由遠及近（由舊到新）排序。
-格式要求（極為重要）：
-每行僅顯示一則事件，嚴禁使用任何項目符號（如 *、-、●、1. 等）。
-西元年與「年」之間不留空格。
-「年」字後方加一個一般空格。
-每個事件末尾必須加上句號「。」。
-範例格式：2007年 第一代iPhone正式發表。
+1. 篩選數量與真實性：從提供的當日真實史料中精選 15～20 則具備社會、科技、文化或民生進步意義的正面事件（優先挑選台灣與華人圈里程碑，搭配國際科技文化事件）。若當日符合正面標準的真實史料不足 15 則，請依實際篩選數量輸出即可，嚴禁為湊數而編造或挪用其他日期的事件。
+2. 排序方式：嚴格依照年份由遠及近（由舊到新）排序。
+3. 格式要求（極為重要）：
+   - 每行僅顯示一則事件，嚴禁使用任何項目符號（如 *、-、●、1. 等）。
+   - 西元年與「年」之間不留空格。
+   - 「年」字後方加一個一般空格。
+   - 每個事件末尾必須加上句號「。」。
+   - 範例格式：2007年 第一代iPhone正式發表。
 [約束條件]：
-簡短一句話30字以內。
-嚴格排除政治衝突、血腥暴力、災難傷亡、爭議性人物或含糊不清的事件。
-僅保留對人類文明或社會進步有正面、客觀價值且信心度高於 90% 的內容。
-務必明確發生於當日的歷史事件。`;
+- 簡短一句話 30 字以內。
+- 嚴格排除政治衝突、血腥暴力、災難傷亡、爭議性人物或含糊不清的事件。
+- 僅能改寫或翻譯提供的真實史料，100% 忠於原事實，絕不捏造。`;
 
     const NEGATIVE_KEYWORDS = [
-      '政變', '暗殺', '中華人民共和國', '屠殺', '空難', '海難', '地震', '颱風災情', '火災', '爆炸',
+      '政變', '暗殺', '屠殺', '空難', '海難', '地震', '颱風災情', '火災', '爆炸',
       '戰爭', '衝突', '暴動', '戒嚴鎮壓', '死刑', '槍擊', '綁架', '貪污', '醜聞',
       '墜機', '沉沒', '傷亡', '罹難', '逝世', '去世', '病逝', '自殺', '戰爭爆發'
     ];
@@ -937,9 +941,9 @@
     }
 
     // =========================================================================
-    // 6. 《歷史上的今天》顧問指令檢索與嚴格格式校驗器
+    // 6. 《歷史上的今天》維基百科真實史料檢索 + 免費 Gemini 顧問篩選潤飾（零幻覺架構）
     // =========================================================================
-    function sanitizeHistoryLines(rawText) {
+    function sanitizeHistoryLines(rawText, allowedYearsSet = null) {
       const lines = String(rawText || '').split(/\r?\n/);
       const parsedItems = [];
       const seenKeys = new Set();
@@ -960,6 +964,11 @@
         const year = parseInt(match[1], 10);
         if (year < 1946) continue;
 
+        // 若有傳入維基百科真實年份白名單，嚴格驗證該年份確實存在於當日真實史料中，防止 AI 偷塞他日事件
+        if (allowedYearsSet && allowedYearsSet.size > 0 && !allowedYearsSet.has(year)) {
+          continue;
+        }
+
         let body = match[2].trim();
         if (!body) continue;
 
@@ -971,7 +980,7 @@
         if (!body) continue;
         body += '。';
 
-        const dedupKey = `${year}_${body.slice(0, 8)}`;
+        const dedupKey = `${year}_${body.slice(0, 6)}`;
         if (seenKeys.has(dedupKey)) continue;
         seenKeys.add(dedupKey);
 
@@ -985,7 +994,60 @@
       return parsedItems.slice(0, 20).map(item => item.formatted);
     }
 
-    async function queryHistoryGemWithGemini(month, day) {
+    // 步驟 A：同時向「中文維基百科」與「英文維基百科」抓取當日（1946年至今）的 100% 真實發生歷史事件
+    async function fetchRawWikipediaEvents(month, day) {
+      const mm = String(month).padStart(2, '0');
+      const dd = String(day).padStart(2, '0');
+      const rawFacts = [];
+      const seen = new Set();
+
+      const sources = [
+        { url: `https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`, lang: 'ZH' },
+        { url: `https://zh.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`, lang: 'ZH' },
+        { url: `https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`, lang: 'EN' },
+        { url: `https://en.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`, lang: 'EN' }
+      ];
+
+      await Promise.all(sources.map(async ({ url, lang }) => {
+        try {
+          const res = await fetchWithTimeout(url, {}, 7000);
+          if (!res.ok) return;
+          const json = await res.json();
+          const list = [
+            ...(Array.isArray(json.events) ? json.events : []),
+            ...(Array.isArray(json.selected) ? json.selected : [])
+          ];
+
+          for (const ev of list) {
+            const yr = Number(ev.year);
+            if (isNaN(yr) || yr < 1946) continue;
+            const text = String(ev.text || '').replace(/\s+/g, ' ').trim();
+            if (!text) continue;
+
+            // 先初步過濾明顯血腥災難
+            if (NEGATIVE_KEYWORDS.some(kw => text.includes(kw))) continue;
+
+            const key = `${yr}_${lang}_${text.slice(0, 25)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            rawFacts.push({
+              year: yr,
+              lang,
+              text
+            });
+          }
+        } catch (e) {
+          // 單一端點逾時不影響其他端點
+        }
+      }));
+
+      rawFacts.sort((a, b) => a.year - b.year);
+      return rawFacts;
+    }
+
+    // 步驟 B：將維基百科抓取到的真實史實交給免費 Gemini 金鑰，嚴格依據「僅限使用提供史實、絕不編造」與顧問提示詞進行正面篩選、繁體中文化與 30 字內格式整理
+    async function curateWikiFactsWithGemini(month, day, rawFacts) {
       const apiKey = (els.inputGeminiKey?.value || '').trim();
       if (!apiKey) {
         throw new Error('NO_GEMINI_KEY');
@@ -995,7 +1057,28 @@
       const rawPromptTemplate = (els.historyPromptEditor?.value || DEFAULT_HISTORY_GEM_PROMPT).trim();
       const resolvedSystemPrompt = rawPromptTemplate.replace(/\[輸入日期\]/g, targetDateLabel);
 
-      // 優先使用 Google 官方最新推薦的 3.5 / 3.x 系列模型，並自動偵測帳號可用模型清單
+      // 整理維基百科真實史料清單供模型篩選（限制在 90 筆內避免 Token 過長）
+      const factLines = rawFacts.slice(0, 90).map(item => `[${item.year}年 | ${item.lang}] ${item.text}`).join('\n');
+      const allowedYearsSet = new Set(rawFacts.map(item => item.year));
+
+      const strictGroundedPrompt = `以下是從中英文維基百科「${targetDateLabel}」當日真實歷史條目中抓取的原始史料清單（共 ${rawFacts.length} 筆，時間為 1946 年至今）：
+
+=== 維基百科當日真實史料開始 ===
+${factLines}
+=== 維基百科當日真實史料結束 ===
+
+【絕對真實性與零編造鐵律】：
+1. 你「只能」從上方提供的【維基百科當日真實史料】中挑選事件進行篩選、翻譯為繁體中文並精簡改寫，嚴禁自行補充或編造清單以外的任何事件或年份！
+2. 優先挑選台灣、華人圈及全球科技、科學、文化、交通、太空探索、體育或民生進步的正面里程碑（盡量提高台灣與亞洲正面事件佔比）。
+3. 嚴格剔除所有戰爭、空難、地震、火災、暗殺、政變、傷亡、抗議衝突或負面刑案。
+4. 若上方真實史料中符合正面標準的事件不足 15 則，請依實際篩選出的真實數量輸出即可（有幾則輸幾則），絕不可為湊數而捏造！
+5. 嚴格遵守輸出格式：
+   - 依年份由遠及近（由舊到新）排序。
+   - 每行僅顯示一則事件，嚴禁任何項目符號或編號（如 *、-、●、1.）。
+   - 西元年與「年」之間不留空格，「年」字後方加一個半形空格，句末加「。」。
+   - 單句簡潔精準，嚴格控制在 30 個中文字以內（例如：2007年 第一代iPhone正式發表。）。
+   - 直接輸出事件列表，不要任何開場白或結語。`;
+
       let candidateModels = [
         'gemini-3.5-flash-lite',
         'gemini-3.5-flash',
@@ -1006,7 +1089,7 @@
         const listRes = await fetchWithTimeout(
           `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
           {},
-          8000
+          7000
         );
         if (listRes.ok) {
           const listData = await listRes.json();
@@ -1023,136 +1106,95 @@
           }
         }
       } catch (e) {
-        // 忽略清單查詢錯誤，直接嘗試候選模型
+        // 忽略清單查詢錯誤
       }
 
-      // 兩階段執行策略：
-      // 階段 A（純模型標準模式，免費額度最高、不會觸發 Google Search 0 配額 429 限制）
-      // 階段 B（若帳號有開通計費且需要即時搜尋，亦支援啟用 google_search 工具）
-      const useSearchFirst = localStorage.getItem('gemini_enable_search_tool') === '1';
-      const modes = useSearchFirst
-        ? [
-            { withSearch: true, label: 'AI 聯網搜尋' },
-            { withSearch: false, label: 'AI 顧問生成（免費額度版）' }
-          ]
-        : [
-            { withSearch: false, label: 'AI 顧問生成（免費額度版）' }
-          ];
+      const payload = {
+        contents: [{ parts: [{ text: strictGroundedPrompt }] }],
+        systemInstruction: {
+          parts: [{ text: resolvedSystemPrompt }]
+        }
+      };
 
       let lastErrorMsg = '';
+      for (const modelName of candidateModels) {
+        try {
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetchWithTimeout(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }, 25000);
 
-      for (const mode of modes) {
-        const userQuery = mode.withSearch
-          ? `請執行 Google 搜尋，針對「${targetDateLabel}」（1946年至今）完整檢索並直接輸出 15～20 則符合所有格式與約束條件的歷史事件列表（台灣在地歷史約 70%、國際重要事件約 30%）。嚴禁輸出任何開場白、標題或結語，直接從第一則事件開始輸出。`
-          : `請依據你的歷史資料庫與上述顧問指令，針對「${targetDateLabel}」（1946年至今）精選並直接輸出 15～20 則確實發生於當日、符合所有格式與約束條件的歷史事件列表（台灣在地歷史約 70%、國際重要事件約 30%）。嚴禁輸出任何開場白、標題或結語，直接從第一則事件開始輸出。`;
-
-        const payload = {
-          contents: [{ parts: [{ text: userQuery }] }],
-          systemInstruction: {
-            parts: [{ text: resolvedSystemPrompt }]
-          }
-        };
-        if (mode.withSearch) {
-          payload.tools = [{ google_search: {} }];
-        }
-
-        for (const modelName of candidateModels) {
-          try {
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const res = await fetchWithTimeout(apiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            }, 25000);
-
-            if (!res.ok) {
-              const errJson = await res.json().catch(() => null);
-              const msg = errJson?.error?.message || `HTTP ${res.status}`;
-              lastErrorMsg = `(${res.status}) ${msg}`;
-              // 若為 404 模型不存在、400 參數不支援或 429 單一模型/工具配額為 0，繼續嘗試下一個可用模型
-              if (res.status === 404 || res.status === 400 || res.status === 429) {
-                continue;
-              }
-              throw new Error(`Gemini API 錯誤 ${lastErrorMsg}`);
-            }
-
-            const data = await res.json();
-            const candidate = data?.candidates?.[0];
-            const parts = candidate?.content?.parts || [];
-            const text = parts.map(p => p.text || '').join('\n');
-            const cleaned = sanitizeHistoryLines(text);
-
-            if (cleaned.length === 0) {
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => null);
+            const msg = errJson?.error?.message || `HTTP ${res.status}`;
+            lastErrorMsg = `(${res.status}) ${msg}`;
+            if (res.status === 404 || res.status === 400 || res.status === 429) {
               continue;
             }
-            return {
-              events: cleaned,
-              source: `Gemini ${mode.label} (${modelName})`
-            };
-          } catch (err) {
-            if (!lastErrorMsg) lastErrorMsg = err.message;
+            throw new Error(`Gemini API 錯誤 ${lastErrorMsg}`);
           }
+
+          const data = await res.json();
+          const candidate = data?.candidates?.[0];
+          const parts = candidate?.content?.parts || [];
+          const text = parts.map(p => p.text || '').join('\n');
+
+          // 傳入 allowedYearsSet 進行二次白名單校驗，100% 鎖死年份真實性
+          const cleaned = sanitizeHistoryLines(text, allowedYearsSet);
+          if (cleaned.length === 0) {
+            continue;
+          }
+          return {
+            events: cleaned,
+            source: `維基百科真實史料 + Gemini AI 篩選 (${modelName})`
+          };
+        } catch (err) {
+          if (!lastErrorMsg) lastErrorMsg = err.message;
         }
       }
 
       throw new Error(`Gemini API 錯誤 ${lastErrorMsg}`);
     }
 
-    async function fetchWikipediaHistoryFallback(month, day) {
-      const mm = String(month).padStart(2, '0');
-      const dd = String(day).padStart(2, '0');
-      const collected = [];
-
-      // 同時向中文維基百科的 events 與 births 端點檢索以取得更豐富的當日正面里程碑
-      const endpoints = [
-        `https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`,
-        `https://zh.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`
-      ];
-
-      for (const wikiUrl of endpoints) {
-        try {
-          const res = await fetchWithTimeout(wikiUrl, {}, 6000);
-          if (!res.ok) continue;
-          const json = await res.json();
-          const rawEvents = Array.isArray(json.events)
-            ? json.events
-            : (Array.isArray(json.selected) ? json.selected : []);
-
-          for (const ev of rawEvents) {
-            const yr = Number(ev.year);
-            if (isNaN(yr) || yr < 1946) continue;
-            let summary = String(ev.text || '')
-              .replace(/（.*?）/g, '')
-              .replace(/\(.*?\)/g, '')
-              .trim();
-            if (!summary) continue;
-            if (NEGATIVE_KEYWORDS.some(kw => summary.includes(kw))) continue;
-            if (summary.length > 29) {
-              summary = summary.slice(0, 29);
-            }
-            summary = summary.replace(/[\.。，,、；;]+$/, '') + '。';
-            collected.push(`${yr}年 ${summary}`);
-          }
-        } catch (e) {
-          // 忽略單一端點錯誤
+    function formatRawChineseWikiFallback(rawFacts) {
+      const zhOnly = rawFacts.filter(item => item.lang === 'ZH');
+      const lines = zhOnly.map(item => {
+        let summary = item.text
+          .replace(/（.*?）/g, '')
+          .replace(/\(.*?\)/g, '')
+          .trim();
+        if (summary.length > 29) {
+          summary = summary.slice(0, 29);
         }
-      }
-
-      const cleaned = sanitizeHistoryLines(collected.join('\n'));
+        summary = summary.replace(/[\.。，,、；;]+$/, '') + '。';
+        return `${item.year}年 ${summary}`;
+      });
       return {
-        events: cleaned,
-        source: '維基百科開放資料備援（未填 Gemini 金鑰）'
+        events: sanitizeHistoryLines(lines.join('\n')),
+        source: '中文維基百科原始史料（未填 Gemini 金鑰）'
       };
     }
 
     async function generateHistoryToday(month, day) {
+      // 第一步：永遠先向維基百科抓取當日真實發生的歷史事件作為唯一事實來源
+      const rawFacts = await fetchRawWikipediaEvents(month, day);
+      if (rawFacts.length === 0) {
+        return {
+          events: [],
+          source: '查無當日維基百科公開史料'
+        };
+      }
+
+      // 第二步：若有填寫免費 Gemini 金鑰，交由 AI 依顧問提示詞進行正面篩選、翻譯與 30 字內格式整理
       try {
-        return await queryHistoryGemWithGemini(month, day);
+        return await curateWikiFactsWithGemini(month, day, rawFacts);
       } catch (err) {
         if (err.message !== 'NO_GEMINI_KEY') {
-          showToast(`AI 聯網檢索異常（${err.message}），已切換備援資料`, 'warning');
+          showToast(`AI 篩選異常（${err.message}），已改用中文維基百科原始史料`, 'warning');
         }
-        return await fetchWikipediaHistoryFallback(month, day);
+        return formatRawChineseWikiFallback(rawFacts);
       }
     }
 
@@ -1372,7 +1414,7 @@
           }
           if (els.historySourceBadge) {
             const isAi = result.source.includes('Gemini');
-            els.historySourceBadge.textContent = isAi ? 'AI 顧問提示詞生成' : '維基百科備援';
+            els.historySourceBadge.textContent = isAi ? '百科史實 + AI 篩選' : '維基百科原始史料';
             els.historySourceBadge.className = isAi
               ? 'text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800'
               : 'text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
@@ -1527,10 +1569,10 @@
 
       // 綁定歷史上的今天顧問提示詞面板與編輯區
       if (els.historyPromptEditor) {
-        const savedPrompt = localStorage.getItem('history_gem_prompt_v3');
+        const savedPrompt = localStorage.getItem('history_gem_prompt_v4');
         els.historyPromptEditor.value = savedPrompt || DEFAULT_HISTORY_GEM_PROMPT;
         els.historyPromptEditor.addEventListener('change', (e) => {
-          localStorage.setItem('history_gem_prompt_v3', e.target.value);
+          localStorage.setItem('history_gem_prompt_v4', e.target.value);
           showToast('已儲存自訂顧問提示詞', 'info');
         });
       }
@@ -1546,7 +1588,7 @@
       if (els.btnResetPrompt && els.historyPromptEditor) {
         els.btnResetPrompt.addEventListener('click', () => {
           els.historyPromptEditor.value = DEFAULT_HISTORY_GEM_PROMPT;
-          localStorage.removeItem('history_gem_prompt_v3');
+          localStorage.removeItem('history_gem_prompt_v4');
           showToast('已恢復為預設顧問提示詞', 'success');
         });
       }
