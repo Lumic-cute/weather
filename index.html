@@ -278,7 +278,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="font-bold text-slate-900 text-base">3. 歷史上的今天（1946年至今）</h2>
-            <p class="text-[11px] text-slate-500">已寫入專屬顧問提示詞 • 格式：西元年+「年 」+30字內+「。」</p>
+            <p class="text-[11px] text-slate-500">已寫入最佳化顧問提示詞 • 格式：西元年+「年 」+30字內+「。」</p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="historyCountBadge" class="text-xs font-semibold px-2 py-1 rounded-lg bg-slate-100 text-slate-600">0 則</span>
@@ -294,7 +294,7 @@
         <!-- 內建顧問提示詞檢視與微調抽屜 -->
         <div id="promptDrawer" class="hidden p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-amber-900">內建《歷史上的今天》顧問提示詞（[輸入日期] 將自動代入目標日期）</span>
+            <span class="text-xs font-bold text-amber-900">內建《歷史上的今天》最佳化顧問提示詞（目標日期將自動代入）</span>
             <button id="btnResetPrompt" type="button" class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 underline cursor-pointer">
               恢復預設值
             </button>
@@ -496,7 +496,7 @@
       'rain_en', 'rain_zh', 'rain_ja'
     ];
 
-    // 精選台灣近代史正面里程碑（1946年至今，用於補充與保障 70% 台灣在地比例）
+    // 精選台灣近代史正面里程碑（1946年至今，用於補充與保障台灣在地比例）
     const TAIWAN_MILESTONES_POOL = [
       { m: 1, d: 1, y: 1996, text: '台灣全民健康保險制度實施滿週年並持續擴大醫療照護範圍。' },
       { m: 1, d: 5, y: 2007, text: '台灣高速鐵路板橋至左營段正式通車開啟一日生活圈。' },
@@ -541,25 +541,20 @@
       { m: 12, d: 25, y: 1947, text: '中華民國憲法正式施行奠定台灣憲政法治發展基礎。' }
     ];
 
-    // 內建《歷史上的今天》專屬顧問提示詞
-    const DEFAULT_HISTORY_GEM_PROMPT = `[角色任務]：你是一位精通台灣近代史與全球科技發展的顧問，擅長產出格式精確、語氣正面的歷史紀錄。
-[背景資訊]：請檢索確實且正確發生在[輸入日期]，於 1946 年至今（近 80 年） 的重大事件。
+    // 內建《歷史上的今天》最佳化專屬顧問提示詞
+    const DEFAULT_HISTORY_GEM_PROMPT = `[角色任務]：你是一位精通台灣近代史與全球發展的歷史顧問，擅長透過查證產出格式精確、客觀具歷史價值的每日歷史紀錄。
+[背景資訊]：當使用者輸入特定日期時，請務必聯網檢索確實發生於「該月該日」，且時間範圍在 1946 年至今的歷史事件。
 [具體指令]：
-
-篩選 15~20則，具備社會、科技、文化或民生進步意義的正面事件。
-事件比例：70% 為台灣在地歷史，30% 為國際重要事件。
-排序方式：嚴格依照年份由遠及近（由舊到新）排序。
-格式要求（極為重要）：
-每行僅顯示一則事件，嚴禁使用任何項目符號（如 *、-、●、1. 等）。
-西元年與「年」之間不留空格。
-「年」字後方加一個一般空格。
-每個事件末尾必須加上句號「。」。
-範例格式：2007年 第一代iPhone正式發表。
+1. 聯網查證與數量：請確實透過搜尋核對事件發生的月與日，精選 15～20 則具備社會、科技、文化或民生進步意義的里程碑（台灣在地歷史約佔 60%～70%，國際重要事件約佔 30%～40%）。若該日可考證的歷史事件不足 15 則，請依實際查獲的真實數量輸出即可，嚴禁為湊數而編造或挪用其他日期的事件。
+2. 排序方式：嚴格依照年份由遠及近（由舊到新）排序。
+3. 輸出格式（必須嚴格遵守）：
+   - 每行僅顯示一則事件，採用純文字段落呈現，嚴禁使用任何項目符號或編號（如 *、-、●、1. 等）。
+   - 西元年與「年」之間不留空格，「年」字後方加一個半形空格，每個事件末尾必須加上句號「。」。
+   - 範例格式：2007年 第一代iPhone正式發表。
 [約束條件]：
-簡短一句話30字以內。
-嚴格排除政治衝突、血腥暴力、災難傷亡、爭議性人物或含糊不清的事件。
-僅保留對人類文明或社會進步有正面、客觀價值且信心度高於 90% 的內容。
-務必明確發生於當日的歷史事件。`;
+- 每則事件以簡短一句話呈現，字數控制在 30 字以內。
+- 內容須客觀中立且具備高度歷史價值，排除單純的社會刑案、災難傷亡與八卦新聞。
+- 僅保留經過核實、確定發生於當日的史實。`;
 
     const NEGATIVE_KEYWORDS = [
       '政變', '暗殺', '屠殺', '空難', '海難', '地震', '颱風災情', '火災', '爆炸',
@@ -1009,8 +1004,10 @@
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
       const targetDateLabel = `${month}月${day}日`;
       const rawPromptTemplate = (els.historyPromptEditor?.value || DEFAULT_HISTORY_GEM_PROMPT).trim();
-      const resolvedSystemPrompt = rawPromptTemplate.replace(/\[輸入日期\]/g, targetDateLabel);
-      const userQuery = `請依據上述指令，針對「${targetDateLabel}」執行檢索並直接輸出 15~20 則符合所有格式與約束條件的事件列表，不要輸出任何開場白或結語。`;
+      const resolvedSystemPrompt = rawPromptTemplate
+        .replace(/\[輸入日期\]/g, targetDateLabel)
+        .replace(/「該月該日」/g, `「${targetDateLabel}」`);
+      const userQuery = `請依據上述指令，針對「${targetDateLabel}」執行聯網檢索並直接輸出符合所有格式與約束條件的事件列表（若該日可考事件不足 15 則，依實際查獲數量輸出即可，嚴禁編造），不要輸出任何開場白或結語。`;
 
       const payload = {
         contents: [{ parts: [{ text: userQuery }] }],
@@ -1030,7 +1027,7 @@
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const cleaned = sanitizeHistoryLines(text);
-      if (cleaned.length < 5) throw new Error('回傳事件數不足');
+      if (cleaned.length === 0) throw new Error('未查獲符合格式之歷史事件');
       return cleaned;
     }
 
@@ -1405,10 +1402,10 @@
 
       // 綁定歷史上的今天顧問提示詞面板與編輯區
       if (els.historyPromptEditor) {
-        const savedPrompt = localStorage.getItem('history_gem_prompt');
+        const savedPrompt = localStorage.getItem('history_gem_prompt_v2');
         els.historyPromptEditor.value = savedPrompt || DEFAULT_HISTORY_GEM_PROMPT;
         els.historyPromptEditor.addEventListener('change', (e) => {
-          localStorage.setItem('history_gem_prompt', e.target.value);
+          localStorage.setItem('history_gem_prompt_v2', e.target.value);
           showToast('已儲存自訂顧問提示詞', 'info');
         });
       }
@@ -1424,8 +1421,8 @@
       if (els.btnResetPrompt && els.historyPromptEditor) {
         els.btnResetPrompt.addEventListener('click', () => {
           els.historyPromptEditor.value = DEFAULT_HISTORY_GEM_PROMPT;
-          localStorage.removeItem('history_gem_prompt');
-          showToast('已恢復為預設顧問提示詞', 'success');
+          localStorage.removeItem('history_gem_prompt_v2');
+          showToast('已恢復為預設最佳化顧問提示詞', 'success');
         });
       }
 
