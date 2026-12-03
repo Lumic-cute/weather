@@ -1001,20 +1001,11 @@
       const targetDateLabel = `${month}月${day}日`;
       const rawPromptTemplate = (els.historyPromptEditor?.value || DEFAULT_HISTORY_GEM_PROMPT).trim();
       const resolvedSystemPrompt = rawPromptTemplate.replace(/\[輸入日期\]/g, targetDateLabel);
-      const userQuery = `請執行 Google 搜尋，針對「${targetDateLabel}」（1946年至今）完整檢索並直接輸出 15～20 則符合所有格式與約束條件的歷史事件列表（台灣在地歷史約 70%、國際重要事件約 30%）。嚴禁輸出任何開場白、標題或結語，直接從第一則事件開始輸出。`;
-
-      const payload = {
-        contents: [{ parts: [{ text: userQuery }] }],
-        tools: [{ google_search: {} }],
-        systemInstruction: {
-          parts: [{ text: resolvedSystemPrompt }]
-        }
-      };
 
       // 優先使用 Google 官方最新推薦的 3.5 / 3.x 系列模型，並自動偵測帳號可用模型清單
       let candidateModels = [
-        'gemini-3.5-flash',
         'gemini-3.5-flash-lite',
+        'gemini-3.5-flash',
         'gemini-3-flash-preview',
         'gemini-3.1-flash-lite-preview'
       ];
@@ -1032,7 +1023,7 @@
             .filter(name => /flash/i.test(name) && !/2\.0|2\.5|1\.5|image|tts|audio|live|thinking/i.test(name));
           if (available.length > 0) {
             available.sort((a, b) => {
-              const score = (s) => (s.includes('3.5') ? 50 : (s.includes('3') ? 30 : 0)) + (s.includes('flash') ? 10 : 0) - (s.includes('lite') ? 2 : 0);
+              const score = (s) => (s.includes('3.5') ? 50 : (s.includes('3') ? 30 : 0)) + (s.includes('lite') ? 15 : 10);
               return score(b) - score(a);
             });
             candidateModels = [...new Set([...candidateModels, ...available])];
@@ -1042,40 +1033,72 @@
         // 忽略清單查詢錯誤，直接嘗試候選模型
       }
 
+      // 兩階段執行策略：
+      // 階段 A（純模型標準模式，免費額度最高、不會觸發 Google Search 0 配額 429 限制）
+      // 階段 B（若帳號有開通計費且需要即時搜尋，亦支援啟用 google_search 工具）
+      const useSearchFirst = localStorage.getItem('gemini_enable_search_tool') === '1';
+      const modes = useSearchFirst
+        ? [
+            { withSearch: true, label: 'AI 聯網搜尋' },
+            { withSearch: false, label: 'AI 顧問生成（免費額度版）' }
+          ]
+        : [
+            { withSearch: false, label: 'AI 顧問生成（免費額度版）' }
+          ];
+
       let lastErrorMsg = '';
-      for (const modelName of candidateModels) {
-        try {
-          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const res = await fetchWithTimeout(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          }, 28000);
 
-          if (!res.ok) {
-            const errJson = await res.json().catch(() => null);
-            const msg = errJson?.error?.message || `HTTP ${res.status}`;
-            lastErrorMsg = `(${res.status}) ${msg}`;
-            // 若為 404 模型不存在或不再支援，自動嘗試下一個可用模型
-            if (res.status === 404 || res.status === 400) continue;
-            throw new Error(`Gemini API 錯誤 ${lastErrorMsg}`);
+      for (const mode of modes) {
+        const userQuery = mode.withSearch
+          ? `請執行 Google 搜尋，針對「${targetDateLabel}」（1946年至今）完整檢索並直接輸出 15～20 則符合所有格式與約束條件的歷史事件列表（台灣在地歷史約 70%、國際重要事件約 30%）。嚴禁輸出任何開場白、標題或結語，直接從第一則事件開始輸出。`
+          : `請依據你的歷史資料庫與上述顧問指令，針對「${targetDateLabel}」（1946年至今）精選並直接輸出 15～20 則確實發生於當日、符合所有格式與約束條件的歷史事件列表（台灣在地歷史約 70%、國際重要事件約 30%）。嚴禁輸出任何開場白、標題或結語，直接從第一則事件開始輸出。`;
+
+        const payload = {
+          contents: [{ parts: [{ text: userQuery }] }],
+          systemInstruction: {
+            parts: [{ text: resolvedSystemPrompt }]
           }
+        };
+        if (mode.withSearch) {
+          payload.tools = [{ google_search: {} }];
+        }
 
-          const data = await res.json();
-          const candidate = data?.candidates?.[0];
-          const parts = candidate?.content?.parts || [];
-          const text = parts.map(p => p.text || '').join('\n');
-          const cleaned = sanitizeHistoryLines(text);
+        for (const modelName of candidateModels) {
+          try {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const res = await fetchWithTimeout(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }, 25000);
 
-          if (cleaned.length === 0) {
-            throw new Error('AI 未回傳符合格式之歷史事件');
+            if (!res.ok) {
+              const errJson = await res.json().catch(() => null);
+              const msg = errJson?.error?.message || `HTTP ${res.status}`;
+              lastErrorMsg = `(${res.status}) ${msg}`;
+              // 若為 404 模型不存在、400 參數不支援或 429 單一模型/工具配額為 0，繼續嘗試下一個可用模型
+              if (res.status === 404 || res.status === 400 || res.status === 429) {
+                continue;
+              }
+              throw new Error(`Gemini API 錯誤 ${lastErrorMsg}`);
+            }
+
+            const data = await res.json();
+            const candidate = data?.candidates?.[0];
+            const parts = candidate?.content?.parts || [];
+            const text = parts.map(p => p.text || '').join('\n');
+            const cleaned = sanitizeHistoryLines(text);
+
+            if (cleaned.length === 0) {
+              continue;
+            }
+            return {
+              events: cleaned,
+              source: `Gemini ${mode.label} (${modelName})`
+            };
+          } catch (err) {
+            if (!lastErrorMsg) lastErrorMsg = err.message;
           }
-          return {
-            events: cleaned,
-            source: `Gemini AI 聯網搜尋 (${modelName})`
-          };
-        } catch (err) {
-          if (!lastErrorMsg) lastErrorMsg = err.message;
         }
       }
 
@@ -1356,7 +1379,7 @@
           }
           if (els.historySourceBadge) {
             const isAi = result.source.includes('Gemini');
-            els.historySourceBadge.textContent = isAi ? 'AI 聯網搜尋' : '維基百科備援';
+            els.historySourceBadge.textContent = isAi ? 'AI 顧問提示詞生成' : '維基百科備援';
             els.historySourceBadge.className = isAi
               ? 'text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800'
               : 'text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
