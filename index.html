@@ -85,11 +85,16 @@
       </div>
 
       <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
+        <div class="p-4 rounded-xl bg-amber-50/80 border border-amber-200">
+          <h3 class="font-bold text-amber-900 text-base mb-1.5">重要：如何啟用《歷史上的今天》AI 聯網搜尋？</h3>
+          <p class="text-slate-700">本網頁在本地瀏覽器開啟時，須在左側<strong>「Gemini AI API 金鑰」</strong>欄位貼上免費申請的 Google AI Studio 金鑰，系統才會透過 Google Search 即時聯網執行您設定的顧問提示詞，完整產出 15～20 則（台灣 70% / 國際 30%）歷史事件；若未填寫金鑰則僅能使用維基百科開放介面（數量較少）。</p>
+        </div>
+
         <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200">
           <h3 class="font-bold text-blue-900 text-base mb-1.5">方案一：本工具「每日自動觸發 + 直接存檔」模式（免安裝）</h3>
           <ul class="list-disc pl-5 space-y-1 text-slate-700">
             <li>開啟「<strong>開啟網頁時自動執行每日觸發</strong>」與「<strong>生成完成後直接自動存檔輸出 (.doc)</strong>」開關後，每天打開頁面即會自動抓取預報並下載 Word 97-2003 (`.doc`) 海報。</li>
-            <li>亦支援網址參數觸發：在網址後方加上 <code class="px-1.5 py-0.5 bg-white rounded border border-blue-200 text-blue-800">?date=2026-11-18&amp;auto=1</code>，即可指定日期自動執行。</li>
+            <li>亦支援網址參數觸發：在網址後方加上 <code class="px-1.5 py-0.5 bg-white rounded border border-blue-200 text-blue-800">?date=2026-11-25&amp;auto=1</code>，即可指定日期自動執行。</li>
           </ul>
         </div>
 
@@ -175,6 +180,26 @@
             </button>
           </div>
           <p class="text-[11px] text-slate-500">已記憶您的 CWA 授權碼（若日期超出 7 日預報或受瀏覽器限制將自動切換即時備援）</p>
+        </div>
+
+        <!-- Gemini AI API 金鑰設定（關鍵：驅動聯網搜尋歷史上的今天） -->
+        <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/90 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inputGeminiKey" class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+              <span>Gemini AI API 金鑰（聯網檢索歷史事件）</span>
+              <span id="geminiKeyBadge" class="px-1.5 py-0.5 text-[10px] rounded bg-amber-100 text-amber-800 font-bold">待填寫</span>
+            </label>
+            <button id="btnCopyAiStudioUrl" type="button" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 underline cursor-pointer shrink-0">
+              複製免費申請網址
+            </button>
+          </div>
+          <div class="relative flex items-center">
+            <input type="password" id="inputGeminiKey" placeholder="貼上 AIzaSy...（填入後即啟動提示詞聯網搜尋 15~20 則）" class="w-full pr-14 pl-3 py-2 rounded-lg border border-indigo-200 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-xs font-mono text-slate-800 outline-none transition" />
+            <button id="btnToggleGeminiKeyVis" type="button" class="absolute right-2 px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 rounded bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+              顯示
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-600">金鑰僅儲存於您的瀏覽器本機記憶中；未填寫時將自動降級使用維基百科公開資料</p>
         </div>
 
         <!-- 每日自動觸發與自動存檔開關 -->
@@ -277,8 +302,11 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="font-bold text-slate-900 text-base">3. 歷史上的今天（1946年至今）</h2>
-            <p class="text-[11px] text-slate-500">已寫入最佳化顧問提示詞 • 格式：西元年+「年 」+30字內+「。」</p>
+            <div class="flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 text-base">3. 歷史上的今天（1946年至今）</h2>
+              <span id="historySourceBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">待檢索</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">已綁定您的專屬顧問提示詞 • 格式：西元年+「年 」+30字內+「。」</p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="historyCountBadge" class="text-xs font-semibold px-2 py-1 rounded-lg bg-slate-100 text-slate-600">0 則</span>
@@ -294,15 +322,15 @@
         <!-- 內建顧問提示詞檢視與微調抽屜 -->
         <div id="promptDrawer" class="hidden p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-amber-900">內建《歷史上的今天》最佳化顧問提示詞（目標日期將自動代入）</span>
+            <span class="text-xs font-bold text-amber-900">內建《歷史上的今天》顧問提示詞（[輸入日期] 將自動代入目標日期）</span>
             <button id="btnResetPrompt" type="button" class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 underline cursor-pointer">
               恢復預設值
             </button>
           </div>
-          <textarea id="historyPromptEditor" rows="10" class="w-full p-2.5 rounded-lg border border-amber-200 bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-[11px] leading-relaxed text-slate-800 outline-none transition font-sans"></textarea>
+          <textarea id="historyPromptEditor" rows="11" class="w-full p-2.5 rounded-lg border border-amber-200 bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-[11px] leading-relaxed text-slate-800 outline-none transition font-sans"></textarea>
         </div>
 
-        <textarea id="historyEditor" rows="10" placeholder="每行一則事件，例如：&#10;2007年 第一代iPhone正式發表。" class="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs leading-relaxed text-slate-800 outline-none transition font-sans"></textarea>
+        <textarea id="historyEditor" rows="11" placeholder="每行一則事件，例如：&#10;2007年 第一代iPhone正式發表。" class="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-xs leading-relaxed text-slate-800 outline-none transition font-sans"></textarea>
       </div>
     </section>
 
@@ -495,20 +523,26 @@
       'temp_en', 'temp_zh', 'temp_ja',
       'rain_en', 'rain_zh', 'rain_ja'
     ];
-    // 內建《歷史上的今天》最佳化專屬顧問提示詞
-    const DEFAULT_HISTORY_GEM_PROMPT = `[角色任務]：你是一位精通台灣近代史與全球發展的歷史顧問，擅長透過查證產出格式精確、客觀具歷史價值的每日歷史紀錄。
-[背景資訊]：當使用者輸入特定日期時，請務必聯網檢索確實發生於「該月該日」，且時間範圍在 1946 年至今的歷史事件。
+
+    // 使用者指定的《歷史上的今天》專屬顧問提示詞
+    const DEFAULT_HISTORY_GEM_PROMPT = `[角色任務]：你是一位精通台灣近代史與全球科技發展的顧問，擅長產出格式精確、語氣正面的歷史紀錄。
+[背景資訊]：請檢索確實且正確發生在[輸入日期]，於 1946 年至今（近 80 年） 的重大事件。
 [具體指令]：
-1. 聯網查證與數量：請確實透過搜尋核對事件發生的月與日，精選 20~30 則具備社會、科技、文化或民生進步意義的里程碑（台灣在地歷史約佔 60%～70%，國際重要事件約佔 30%～40%）。若該日可考證的歷史事件不足 20 則，請依實際查獲的真實數量輸出即可，嚴禁為湊數而編造或挪用其他日期的事件。
-2. 排序方式：嚴格依照年份由遠及近（由舊到新）排序。
-3. 輸出格式（必須嚴格遵守）：
-   - 每行僅顯示一則事件，採用純文字段落呈現，嚴禁使用任何項目符號或編號（如 *、-、●、1. 等）。
-   - 西元年與「年」之間不留空格，「年」字後方加一個半形空格，每個事件末尾必須加上句號「。」。
-   - 範例格式：2007年 第一代iPhone正式發表。
+
+篩選 15~20則，具備社會、科技、文化或民生進步意義的正面事件。
+事件比例：70% 為台灣在地歷史，30% 為國際重要事件。
+排序方式：嚴格依照年份由遠及近（由舊到新）排序。
+格式要求（極為重要）：
+每行僅顯示一則事件，嚴禁使用任何項目符號（如 *、-、●、1. 等）。
+西元年與「年」之間不留空格。
+「年」字後方加一個一般空格。
+每個事件末尾必須加上句號「。」。
+範例格式：2007年 第一代iPhone正式發表。
 [約束條件]：
-- 每則事件以簡短一句話呈現，字數控制在 30 字以內。
-- 內容須客觀中立且具備高度歷史價值，排除單純的社會刑案、災難傷亡與八卦新聞。
-- 僅保留經過核實、確定發生於當日的史實。`;
+簡短一句話30字以內。
+嚴格排除政治衝突、血腥暴力、災難傷亡、爭議性人物或含糊不清的事件。
+僅保留對人類文明或社會進步有正面、客觀價值且信心度高於 90% 的內容。
+務必明確發生於當日的歷史事件。`;
 
     const NEGATIVE_KEYWORDS = [
       '政變', '暗殺', '屠殺', '空難', '海難', '地震', '颱風災情', '火災', '爆炸',
@@ -533,6 +567,12 @@
       inputCwaKey: document.getElementById('inputCwaKey'),
       btnCopyCwaUrl: document.getElementById('btnCopyCwaUrl'),
       btnToggleCwaKeyVis: document.getElementById('btnToggleCwaKeyVis'),
+
+      inputGeminiKey: document.getElementById('inputGeminiKey'),
+      geminiKeyBadge: document.getElementById('geminiKeyBadge'),
+      btnCopyAiStudioUrl: document.getElementById('btnCopyAiStudioUrl'),
+      btnToggleGeminiKeyVis: document.getElementById('btnToggleGeminiKeyVis'),
+
       toggleAutoRun: document.getElementById('toggleAutoRun'),
       toggleAutoDownload: document.getElementById('toggleAutoDownload'),
       btnGenerateAll: document.getElementById('btnGenerateAll'),
@@ -546,6 +586,7 @@
       btnResetPrompt: document.getElementById('btnResetPrompt'),
       historyEditor: document.getElementById('historyEditor'),
       historyCountBadge: document.getElementById('historyCountBadge'),
+      historySourceBadge: document.getElementById('historySourceBadge'),
       btnReformatHistory: document.getElementById('btnReformatHistory'),
 
       weatherSourceTag: document.getElementById('weatherSourceTag'),
@@ -586,7 +627,7 @@
       setTimeout(() => {
         toast.classList.add('translate-y-2', 'opacity-0');
         setTimeout(() => toast.remove(), 300);
-      }, 3400);
+      }, 3800);
     }
 
     function copyTextSafe(text) {
@@ -914,7 +955,7 @@
         line = line.trim();
         if (!line) continue;
 
-        // 僅移除前導項目符號（*、-、•、●、1.、1、），完整保留西元年
+        // 移除前導項目符號（*、-、•、●、1.、1、），完整保留西元年
         line = line
           .replace(/^[\*\-\•\●\·\▪\►\◆\◇]+\s*/, '')
           .replace(/^\d{1,2}[\.\、\)]\s+/, '')
@@ -952,16 +993,17 @@
     }
 
     async function queryHistoryGemWithGemini(month, day) {
-      const apiKey = '';
-      if (!apiKey) throw new Error('No inline API key');
+      const apiKey = (els.inputGeminiKey?.value || '').trim();
+      if (!apiKey) {
+        throw new Error('NO_GEMINI_KEY');
+      }
 
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      // 使用具備 Google Search Grounding 的 Gemini 2.5 Flash 模型，並給予充足超時時間進行多輪搜尋
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
       const targetDateLabel = `${month}月${day}日`;
       const rawPromptTemplate = (els.historyPromptEditor?.value || DEFAULT_HISTORY_GEM_PROMPT).trim();
-      const resolvedSystemPrompt = rawPromptTemplate
-        .replace(/\[輸入日期\]/g, targetDateLabel)
-        .replace(/「該月該日」/g, `「${targetDateLabel}」`);
-      const userQuery = `請依據上述指令，針對「${targetDateLabel}」執行聯網檢索並直接輸出符合所有格式與約束條件的事件列表（若該日可考事件不足 15 則，依實際查獲數量輸出即可，嚴禁編造），不要輸出任何開場白或結語。`;
+      const resolvedSystemPrompt = rawPromptTemplate.replace(/\[輸入日期\]/g, targetDateLabel);
+      const userQuery = `請執行 Google 搜尋，針對「${targetDateLabel}」（1946年至今）完整檢索並直接輸出 15～20 則符合所有格式與約束條件的歷史事件列表（台灣在地歷史約 70%、國際重要事件約 30%）。嚴禁輸出任何開場白、標題或結語，直接從第一則事件開始輸出。`;
 
       const payload = {
         contents: [{ parts: [{ text: userQuery }] }],
@@ -975,78 +1017,83 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
-      }, 12000);
+      }, 28000);
 
-      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const cleaned = sanitizeHistoryLines(text);
-      if (cleaned.length === 0) throw new Error('未查獲符合格式之歷史事件');
-      return cleaned;
-    }
-
-    async function fetchWikipediaAndTaiwanHistory(month, day) {
-      const mm = String(month).padStart(2, '0');
-      const dd = String(day).padStart(2, '0');
-
-      // 1. 取得該日或相鄰日期的台灣近代史正面事件
-      let twEvents = TAIWAN_MILESTONES_POOL
-        .filter(item => item.m === month && item.d === day)
-        .map(item => `${item.y}年 ${item.text}`);
-
-      if (twEvents.length < 8) {
-        const sameMonth = TAIWAN_MILESTONES_POOL
-          .filter(item => item.m === month && item.d !== day)
-          .slice(0, 10 - twEvents.length)
-          .map(item => `${item.y}年 ${item.text}`);
-        twEvents = twEvents.concat(sameMonth);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Gemini API 錯誤 (${res.status}) ${errText.slice(0, 80)}`);
       }
 
-      // 2. 從維基百科開放 API 檢索國際正面科技與文化里程碑
-      let intlEvents = [];
-      try {
-        const wikiUrl = `https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`;
-        const res = await fetchWithTimeout(wikiUrl, {}, 6000);
-        if (res.ok) {
+      const data = await res.json();
+      const candidate = data?.candidates?.[0];
+      const parts = candidate?.content?.parts || [];
+      const text = parts.map(p => p.text || '').join('\n');
+      const cleaned = sanitizeHistoryLines(text);
+
+      if (cleaned.length === 0) {
+        throw new Error('AI 未回傳符合格式之歷史事件');
+      }
+      return {
+        events: cleaned,
+        source: 'Gemini AI 聯網搜尋（套用顧問提示詞）'
+      };
+    }
+
+    async function fetchWikipediaHistoryFallback(month, day) {
+      const mm = String(month).padStart(2, '0');
+      const dd = String(day).padStart(2, '0');
+      const collected = [];
+
+      // 同時向中文維基百科的 events 與 births 端點檢索以取得更豐富的當日正面里程碑
+      const endpoints = [
+        `https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`,
+        `https://zh.wikipedia.org/api/rest_v1/feed/onthisday/selected/${mm}/${dd}`
+      ];
+
+      for (const wikiUrl of endpoints) {
+        try {
+          const res = await fetchWithTimeout(wikiUrl, {}, 6000);
+          if (!res.ok) continue;
           const json = await res.json();
-          const rawEvents = Array.isArray(json.events) ? json.events : [];
+          const rawEvents = Array.isArray(json.events)
+            ? json.events
+            : (Array.isArray(json.selected) ? json.selected : []);
+
           for (const ev of rawEvents) {
             const yr = Number(ev.year);
             if (isNaN(yr) || yr < 1946) continue;
-            let summary = String(ev.text || '').replace(/（.*?）/g, '').replace(/\(.*?\)/g, '').trim();
+            let summary = String(ev.text || '')
+              .replace(/（.*?）/g, '')
+              .replace(/\(.*?\)/g, '')
+              .trim();
             if (!summary) continue;
             if (NEGATIVE_KEYWORDS.some(kw => summary.includes(kw))) continue;
             if (summary.length > 29) {
               summary = summary.slice(0, 29);
             }
             summary = summary.replace(/[\.。，,、；;]+$/, '') + '。';
-            intlEvents.push(`${yr}年 ${summary}`);
-            if (intlEvents.length >= 6) break;
+            collected.push(`${yr}年 ${summary}`);
           }
+        } catch (e) {
+          // 忽略單一端點錯誤
         }
-      } catch (e) {
-        // 若網路阻擋維基百科則使用內建國際科技里程碑補充
       }
 
-      if (intlEvents.length === 0) {
-        intlEvents = [
-          '1959年 戴比爾斯公司正式宣布成功研發人工合成鑽石技術。',
-          '1967年 美國測量員六號探測器完成月球表面首次起飛測試。',
-          '1970年 蘇聯月球車一號成功登陸月球展開無人科學探測。',
-          '1970年 美國發明家恩格爾巴特正式取得電腦滑鼠發明專利。',
-          '2020年 太空探索科技公司載人龍飛船首次商業任務對接國際太空站。'
-        ];
-      }
-
-      const combined = [...twEvents, ...intlEvents].join('\n');
-      return sanitizeHistoryLines(combined);
+      const cleaned = sanitizeHistoryLines(collected.join('\n'));
+      return {
+        events: cleaned,
+        source: '維基百科開放資料備援（未填 Gemini 金鑰）'
+      };
     }
 
     async function generateHistoryToday(month, day) {
       try {
         return await queryHistoryGemWithGemini(month, day);
       } catch (err) {
-        return await fetchWikipediaAndTaiwanHistory(month, day);
+        if (err.message !== 'NO_GEMINI_KEY') {
+          showToast(`AI 聯網檢索異常（${err.message}），已切換備援資料`, 'warning');
+        }
+        return await fetchWikipediaHistoryFallback(month, day);
       }
     }
 
@@ -1199,6 +1246,19 @@
     // =========================================================================
     let isRunning = false;
 
+    function updateGeminiKeyStatus() {
+      const hasKey = Boolean((els.inputGeminiKey?.value || '').trim());
+      if (els.geminiKeyBadge) {
+        if (hasKey) {
+          els.geminiKeyBadge.textContent = '已綁定聯網';
+          els.geminiKeyBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-emerald-100 text-emerald-800 font-bold';
+        } else {
+          els.geminiKeyBadge.textContent = '待填寫';
+          els.geminiKeyBadge.className = 'px-1.5 py-0.5 text-[10px] rounded bg-amber-100 text-amber-800 font-bold';
+        }
+      }
+    }
+
     async function runFullAutomation() {
       if (isRunning) return;
       isRunning = true;
@@ -1214,10 +1274,14 @@
 
       if (els.previewCityLabel) els.previewCityLabel.textContent = displayName;
       if (els.btnGenerateAll) els.btnGenerateAll.disabled = true;
-      if (els.textGenerate) els.textGenerate.textContent = '自動化生成中...';
+      if (els.textGenerate) els.textGenerate.textContent = '自動化聯網生成中...';
       if (els.triggerStatusBadge) {
         els.triggerStatusBadge.textContent = '執行中...';
         els.triggerStatusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-blue-100 text-blue-700';
+      }
+      if (els.historySourceBadge) {
+        els.historySourceBadge.textContent = '檢索中...';
+        els.historySourceBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-700';
       }
 
       // 步驟 1：立即換算三語日期、農曆與日本年號
@@ -1243,21 +1307,34 @@
         });
 
       const historyTask = generateHistoryToday(month, day)
-        .then(eventsList => {
+        .then(result => {
           if (els.historyEditor) {
-            els.historyEditor.value = eventsList.join('\n');
+            els.historyEditor.value = result.events.join('\n');
+          }
+          if (els.historySourceBadge) {
+            const isAi = result.source.includes('Gemini');
+            els.historySourceBadge.textContent = isAi ? 'AI 聯網搜尋' : '維基百科備援';
+            els.historySourceBadge.className = isAi
+              ? 'text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800'
+              : 'text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
           }
           syncInputsToPreview();
+          return result;
         });
 
       try {
-        await Promise.all([weatherTask, historyTask]);
+        const [, historyResult] = await Promise.all([weatherTask, historyTask]);
 
         if (els.triggerStatusBadge) {
           els.triggerStatusBadge.textContent = '已完成生成';
           els.triggerStatusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
         }
-        showToast(`已完成 ${dateStr} 三語氣象與歷史海報生成！`, 'success');
+
+        if (!historyResult.source.includes('Gemini')) {
+          showToast(`已完成 ${dateStr} 生成（共 ${historyResult.events.length} 則；填入 Gemini 金鑰可啟用提示詞聯網搜尋 15～20 則）`, 'warning');
+        } else {
+          showToast(`已完成 ${dateStr} 三語氣象與歷史海報生成（共 ${historyResult.events.length} 則）！`, 'success');
+        }
 
         if (els.toggleAutoDownload?.checked) {
           exportWord97Doc();
@@ -1283,6 +1360,7 @@
       const paramDate = urlParams.get('date');
       const paramAuto = urlParams.get('auto') === '1';
       const paramCwaKey = urlParams.get('cwaKey');
+      const paramGeminiKey = urlParams.get('geminiKey');
 
       // 初始化日期
       const initialDate = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate))
@@ -1304,6 +1382,22 @@
         });
       }
 
+      // 初始化 Gemini API 金鑰記憶
+      const savedGeminiKey = localStorage.getItem('gemini_api_key');
+      if (els.inputGeminiKey) {
+        if (paramGeminiKey) {
+          els.inputGeminiKey.value = paramGeminiKey;
+          localStorage.setItem('gemini_api_key', paramGeminiKey);
+        } else if (savedGeminiKey) {
+          els.inputGeminiKey.value = savedGeminiKey;
+        }
+        updateGeminiKeyStatus();
+        els.inputGeminiKey.addEventListener('input', (e) => {
+          localStorage.setItem('gemini_api_key', e.target.value.trim());
+          updateGeminiKeyStatus();
+        });
+      }
+
       // 複製申請網址與顯示/隱藏授權碼
       if (els.btnCopyCwaUrl) {
         els.btnCopyCwaUrl.addEventListener('click', () => {
@@ -1320,6 +1414,24 @@
           const isPwd = els.inputCwaKey.type === 'password';
           els.inputCwaKey.type = isPwd ? 'text' : 'password';
           els.btnToggleCwaKeyVis.textContent = isPwd ? '隱藏' : '顯示';
+        });
+      }
+
+      if (els.btnCopyAiStudioUrl) {
+        els.btnCopyAiStudioUrl.addEventListener('click', () => {
+          const ok = copyTextSafe('https://aistudio.google.com/apikey');
+          showToast(
+            ok ? '已複製 Google AI Studio 金鑰申請網址：https://aistudio.google.com/apikey' : '網址：https://aistudio.google.com/apikey',
+            'info'
+          );
+        });
+      }
+
+      if (els.btnToggleGeminiKeyVis && els.inputGeminiKey) {
+        els.btnToggleGeminiKeyVis.addEventListener('click', () => {
+          const isPwd = els.inputGeminiKey.type === 'password';
+          els.inputGeminiKey.type = isPwd ? 'text' : 'password';
+          els.btnToggleGeminiKeyVis.textContent = isPwd ? '隱藏' : '顯示';
         });
       }
 
@@ -1356,10 +1468,10 @@
 
       // 綁定歷史上的今天顧問提示詞面板與編輯區
       if (els.historyPromptEditor) {
-        const savedPrompt = localStorage.getItem('history_gem_prompt_v2');
+        const savedPrompt = localStorage.getItem('history_gem_prompt_v3');
         els.historyPromptEditor.value = savedPrompt || DEFAULT_HISTORY_GEM_PROMPT;
         els.historyPromptEditor.addEventListener('change', (e) => {
-          localStorage.setItem('history_gem_prompt_v2', e.target.value);
+          localStorage.setItem('history_gem_prompt_v3', e.target.value);
           showToast('已儲存自訂顧問提示詞', 'info');
         });
       }
@@ -1375,8 +1487,8 @@
       if (els.btnResetPrompt && els.historyPromptEditor) {
         els.btnResetPrompt.addEventListener('click', () => {
           els.historyPromptEditor.value = DEFAULT_HISTORY_GEM_PROMPT;
-          localStorage.removeItem('history_gem_prompt_v2');
-          showToast('已恢復為預設最佳化顧問提示詞', 'success');
+          localStorage.removeItem('history_gem_prompt_v3');
+          showToast('已恢復為預設顧問提示詞', 'success');
         });
       }
 
