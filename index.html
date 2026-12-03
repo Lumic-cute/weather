@@ -998,8 +998,6 @@
         throw new Error('NO_GEMINI_KEY');
       }
 
-      // 使用具備 Google Search Grounding 的 Gemini 2.5 Flash 模型，並給予充足超時時間進行多輪搜尋
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
       const targetDateLabel = `${month}月${day}日`;
       const rawPromptTemplate = (els.historyPromptEditor?.value || DEFAULT_HISTORY_GEM_PROMPT).trim();
       const resolvedSystemPrompt = rawPromptTemplate.replace(/\[輸入日期\]/g, targetDateLabel);
@@ -1013,30 +1011,71 @@
         }
       };
 
-      const res = await fetchWithTimeout(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }, 28000);
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(`Gemini API 錯誤 (${res.status}) ${errText.slice(0, 80)}`);
+      // 自動從可用模型清單偵測當前帳號支援的 Flash 模型，並設定備用候選模型避免 404
+      let candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-2.5-flash'];
+      try {
+        const listRes = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+          {},
+          8000
+        );
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const available = (listData.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+            .map(m => String(m.name || '').replace(/^models\//, ''))
+            .filter(name => /flash/i.test(name) && !/image|tts|audio|live|thinking/i.test(name));
+          if (available.length > 0) {
+            // 優先排序最新的 3.x 與穩定版 flash 模型
+            available.sort((a, b) => {
+              const score = (s) => (s.includes('3') ? 30 : 0) + (s.includes('flash') ? 10 : 0) - (s.includes('lite') ? 2 : 0);
+              return score(b) - score(a);
+            });
+            candidateModels = [...new Set([...available, ...candidateModels])];
+          }
+        }
+      } catch (e) {
+        // 忽略清單查詢錯誤，直接嘗試候選模型
       }
 
-      const data = await res.json();
-      const candidate = data?.candidates?.[0];
-      const parts = candidate?.content?.parts || [];
-      const text = parts.map(p => p.text || '').join('\n');
-      const cleaned = sanitizeHistoryLines(text);
+      let lastErrorMsg = '';
+      for (const modelName of candidateModels) {
+        try {
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetchWithTimeout(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }, 28000);
 
-      if (cleaned.length === 0) {
-        throw new Error('AI 未回傳符合格式之歷史事件');
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => null);
+            const msg = errJson?.error?.message || `HTTP ${res.status}`;
+            lastErrorMsg = `(${res.status}) ${msg}`;
+            // 若為 404 模型不存在或不再支援，自動嘗試下一個可用模型
+            if (res.status === 404 || res.status === 400) continue;
+            throw new Error(`Gemini API 錯誤 ${lastErrorMsg}`);
+          }
+
+          const data = await res.json();
+          const candidate = data?.candidates?.[0];
+          const parts = candidate?.content?.parts || [];
+          const text = parts.map(p => p.text || '').join('\n');
+          const cleaned = sanitizeHistoryLines(text);
+
+          if (cleaned.length === 0) {
+            throw new Error('AI 未回傳符合格式之歷史事件');
+          }
+          return {
+            events: cleaned,
+            source: `Gemini AI 聯網搜尋 (${modelName})`
+          };
+        } catch (err) {
+          if (!lastErrorMsg) lastErrorMsg = err.message;
+        }
       }
-      return {
-        events: cleaned,
-        source: 'Gemini AI 聯網搜尋（套用顧問提示詞）'
-      };
+
+      throw new Error(`Gemini API 錯誤 ${lastErrorMsg}`);
     }
 
     async function fetchWikipediaHistoryFallback(month, day) {
