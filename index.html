@@ -1011,8 +1011,13 @@
         }
       };
 
-      // 自動從可用模型清單偵測當前帳號支援的 Flash 模型，並設定備用候選模型避免 404
-      let candidateModels = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-2.5-flash'];
+      // 優先使用 Google 官方最新推薦的 3.5 / 3.x 系列模型，並自動偵測帳號可用模型清單
+      let candidateModels = [
+        'gemini-3.5-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3-flash-preview',
+        'gemini-3.1-flash-lite-preview'
+      ];
       try {
         const listRes = await fetchWithTimeout(
           `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
@@ -1024,14 +1029,13 @@
           const available = (listData.models || [])
             .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
             .map(m => String(m.name || '').replace(/^models\//, ''))
-            .filter(name => /flash/i.test(name) && !/image|tts|audio|live|thinking/i.test(name));
+            .filter(name => /flash/i.test(name) && !/2\.0|2\.5|1\.5|image|tts|audio|live|thinking/i.test(name));
           if (available.length > 0) {
-            // 優先排序最新的 3.x 與穩定版 flash 模型
             available.sort((a, b) => {
-              const score = (s) => (s.includes('3') ? 30 : 0) + (s.includes('flash') ? 10 : 0) - (s.includes('lite') ? 2 : 0);
+              const score = (s) => (s.includes('3.5') ? 50 : (s.includes('3') ? 30 : 0)) + (s.includes('flash') ? 10 : 0) - (s.includes('lite') ? 2 : 0);
               return score(b) - score(a);
             });
-            candidateModels = [...new Set([...available, ...candidateModels])];
+            candidateModels = [...new Set([...candidateModels, ...available])];
           }
         }
       } catch (e) {
